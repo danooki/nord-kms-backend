@@ -12,16 +12,10 @@ services:
         value: production
       - key: PORT
         value: 10000
-      - key: DB_HOST
-        sync: false  # Set this in Render dashboard
-      - key: DB_PORT
-        value: 5432
+      - key: MONGODB_URI
+        sync: false  # Set this in Render dashboard (MongoDB Atlas connection string) - use secret
       - key: DB_NAME
-        sync: false  # Set this in Render dashboard
-      - key: DB_USER
-        sync: false  # Set this in Render dashboard
-      - key: DB_PASSWORD
-        sync: false  # Set this in Render dashboard (use secret)
+        sync: false  # Set this in Render dashboard (usually 'nordiko_kms')
       - key: JWT_SECRET
         sync: false  # Set this in Render dashboard (use secret)
       - key: OPENAI_API_KEY
