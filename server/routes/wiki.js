@@ -9,7 +9,7 @@ const router = express.Router();
  * GET /api/wiki
  * Get all wiki articles with visibility filtering:
  * - Public users: Only articles where isPublic = true
- * - Registered/Sellers: All articles
+ * - Authenticated users (registered, editor, admin): All articles
  */
 router.get('/', optionalAuth, async (req, res, next) => {
   try {
@@ -19,6 +19,11 @@ router.get('/', optionalAuth, async (req, res, next) => {
     let query = {};
     if (!req.user || (req.user.role === 'public')) {
       query.isPublic = true;
+    }
+    
+    // Filter by tag if provided
+    if (req.query.tag) {
+      query.tags = req.query.tag;
     }
 
     const articles = await db.collection('wikiArticles')
@@ -53,6 +58,7 @@ router.get('/', optionalAuth, async (req, res, next) => {
             id: { $toString: '$_id' },
             title: 1,
             content: 1,
+            tags: 1,
             is_public: '$isPublic',
             created_at: '$createdAt',
             updated_at: '$updatedAt',
@@ -117,6 +123,7 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
             id: { $toString: '$_id' },
             title: 1,
             content: 1,
+            tags: 1,
             is_public: '$isPublic',
             category_id: { $toString: '$categoryId' },
             product_id: { $toString: '$productId' },
@@ -142,11 +149,11 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
 
 /**
  * POST /api/wiki
- * Create a new wiki article (requires authentication)
+ * Create a new wiki article (admin and editor can create/edit)
  */
-router.post('/', authenticateToken, requireRole('registered', 'seller'), async (req, res, next) => {
+router.post('/', authenticateToken, requireRole('admin', 'editor'), async (req, res, next) => {
   try {
-    const { title, content, category_id, product_id, is_public = false } = req.body;
+    const { title, content, category_id, product_id, tags = [], is_public = false } = req.body;
 
     if (!title || !content) {
       return res.status(400).json({ error: 'Title and content required' });
@@ -154,11 +161,15 @@ router.post('/', authenticateToken, requireRole('registered', 'seller'), async (
 
     const db = await getDB();
 
+    // Ensure tags is an array
+    const tagsArray = Array.isArray(tags) ? tags : [];
+
     const article = {
       title,
       content,
       categoryId: category_id ? new ObjectId(category_id) : null,
       productId: product_id ? new ObjectId(product_id) : null,
+      tags: tagsArray,
       isPublic: is_public,
       createdBy: new ObjectId(req.user.userId),
       createdAt: new Date(),
@@ -170,7 +181,11 @@ router.post('/', authenticateToken, requireRole('registered', 'seller'), async (
     res.status(201).json({
       article: {
         id: result.insertedId.toString(),
-        ...article,
+        title: article.title,
+        content: article.content,
+        tags: article.tags,
+        category_id: article.categoryId ? article.categoryId.toString() : null,
+        product_id: article.productId ? article.productId.toString() : null,
         is_public: article.isPublic,
         created_at: article.createdAt,
         updated_at: article.updatedAt
@@ -183,12 +198,12 @@ router.post('/', authenticateToken, requireRole('registered', 'seller'), async (
 
 /**
  * PUT /api/wiki/:id
- * Update a wiki article (requires authentication)
+ * Update a wiki article (admin and editor can create/edit)
  */
-router.put('/:id', authenticateToken, requireRole('registered', 'seller'), async (req, res, next) => {
+router.put('/:id', authenticateToken, requireRole('admin', 'editor'), async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { title, content, category_id, product_id, is_public } = req.body;
+    const { title, content, category_id, product_id, tags, is_public } = req.body;
 
     const db = await getDB();
 
@@ -200,6 +215,7 @@ router.put('/:id', authenticateToken, requireRole('registered', 'seller'), async
     if (content !== undefined) update.content = content;
     if (category_id !== undefined) update.categoryId = category_id ? new ObjectId(category_id) : null;
     if (product_id !== undefined) update.productId = product_id ? new ObjectId(product_id) : null;
+    if (tags !== undefined) update.tags = Array.isArray(tags) ? tags : [];
     if (is_public !== undefined) update.isPublic = is_public;
 
     const result = await db.collection('wikiArticles').findOneAndUpdate(
@@ -217,6 +233,9 @@ router.put('/:id', authenticateToken, requireRole('registered', 'seller'), async
         id: result.value._id.toString(),
         title: result.value.title,
         content: result.value.content,
+        tags: result.value.tags || [],
+        category_id: result.value.categoryId ? result.value.categoryId.toString() : null,
+        product_id: result.value.productId ? result.value.productId.toString() : null,
         is_public: result.value.isPublic,
         created_at: result.value.createdAt,
         updated_at: result.value.updatedAt
@@ -229,9 +248,9 @@ router.put('/:id', authenticateToken, requireRole('registered', 'seller'), async
 
 /**
  * DELETE /api/wiki/:id
- * Delete a wiki article (requires authentication)
+ * Delete a wiki article (admin and editor can delete)
  */
-router.delete('/:id', authenticateToken, requireRole('seller'), async (req, res, next) => {
+router.delete('/:id', authenticateToken, requireRole('admin', 'editor'), async (req, res, next) => {
   try {
     const { id } = req.params;
     const db = await getDB();
@@ -246,6 +265,36 @@ router.delete('/:id', authenticateToken, requireRole('seller'), async (req, res,
     await db.collection('wikiEmbeddings').deleteOne({ wikiArticleId: new ObjectId(id) });
 
     res.json({ message: 'Article deleted successfully' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * GET /api/wiki/tags/list
+ * Get all unique tags from wiki articles
+ */
+router.get('/tags/list', optionalAuth, async (req, res, next) => {
+  try {
+    const db = await getDB();
+    
+    // Build query based on user role
+    let query = {};
+    if (!req.user || (req.user.role === 'public')) {
+      query.isPublic = true;
+    }
+
+    const tags = await db.collection('wikiArticles')
+      .aggregate([
+        { $match: query },
+        { $unwind: { path: '$tags', preserveNullAndEmptyArrays: false } },
+        { $group: { _id: '$tags' } },
+        { $sort: { _id: 1 } },
+        { $project: { _id: 0, name: '$_id' } }
+      ])
+      .toArray();
+
+    res.json({ tags: tags.map(t => t.name) });
   } catch (error) {
     next(error);
   }

@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "nodemon server/index.js",
     "start": "node server/index.js",
-    "build": "echo 'Backend does not require build step'"
+    "build": "echo 'Backend does not require build step'",
+    "create-admin": "node scripts/createAdmin.js"
   },
   "keywords": [
     "knowledge-base",
