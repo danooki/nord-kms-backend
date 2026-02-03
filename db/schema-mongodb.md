@@ -22,6 +22,7 @@
   content: String,
   categoryId: ObjectId (reference to categories),
   productId: ObjectId (reference to products),
+  tags: [String], // Array of tag strings
   isPublic: Boolean,
   createdBy: ObjectId (reference to users),
   createdAt: Date,
@@ -91,6 +92,7 @@
 - `categoryId`: index
 - `productId`: index
 - `createdBy`: index
+- `tags`: index
 
 ### wikiEmbeddings
 - `wikiArticleId`: unique index

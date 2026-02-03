@@ -39,6 +39,7 @@ async function createIndexes() {
     await db.collection('wikiArticles').createIndex({ categoryId: 1 });
     await db.collection('wikiArticles').createIndex({ productId: 1 });
     await db.collection('wikiArticles').createIndex({ createdBy: 1 });
+    await db.collection('wikiArticles').createIndex({ tags: 1 });
     
     // Wiki embeddings indexes
     await db.collection('wikiEmbeddings').createIndex({ wikiArticleId: 1 }, { unique: true });
@@ -62,6 +63,9 @@ async function createIndexes() {
 export async function getDB() {
   if (!db) {
     await connectDB();
+  }
+  if (!db) {
+    throw new Error('Database connection not established. Please check MongoDB connection.');
   }
   return db;
 }

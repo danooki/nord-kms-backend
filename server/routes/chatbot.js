@@ -9,7 +9,7 @@ const router = express.Router();
  * Chatbot endpoint that uses RAG to answer questions
  * Visibility is automatically handled based on user role:
  * - Public users: Only searches public articles
- * - Registered/Sellers: Searches all articles
+ * - Authenticated users (registered, editor, admin): Searches all articles
  */
 router.post('/ask', optionalAuth, async (req, res, next) => {
   try {

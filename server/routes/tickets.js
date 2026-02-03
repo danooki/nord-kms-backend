@@ -8,9 +8,9 @@ const router = express.Router();
 
 /**
  * GET /api/tickets
- * Get all tickets (requires authentication)
+ * Get all tickets (requires authentication - any authenticated user can view)
  */
-router.get('/', authenticateToken, requireRole('registered', 'seller'), async (req, res, next) => {
+router.get('/', authenticateToken, async (req, res, next) => {
   try {
     const db = await getDB();
 
@@ -57,9 +57,9 @@ router.get('/', authenticateToken, requireRole('registered', 'seller'), async (r
 
 /**
  * GET /api/tickets/:id
- * Get a single ticket
+ * Get a single ticket (requires authentication - any authenticated user can view)
  */
-router.get('/:id', authenticateToken, requireRole('registered', 'seller'), async (req, res, next) => {
+router.get('/:id', authenticateToken, async (req, res, next) => {
   try {
     const { id } = req.params;
     const db = await getDB();
@@ -111,9 +111,9 @@ router.get('/:id', authenticateToken, requireRole('registered', 'seller'), async
 
 /**
  * POST /api/tickets
- * Create a new ticket
+ * Create a new ticket (requires authentication - any authenticated user can create)
  */
-router.post('/', authenticateToken, requireRole('registered', 'seller'), async (req, res, next) => {
+router.post('/', authenticateToken, async (req, res, next) => {
   try {
     const { question, assigned_to } = req.body;
 
@@ -152,9 +152,9 @@ router.post('/', authenticateToken, requireRole('registered', 'seller'), async (
 
 /**
  * PUT /api/tickets/:id
- * Update a ticket (answer, status, etc.)
+ * Update a ticket (answer, status, etc.) - Only admin and editor can answer tickets
  */
-router.put('/:id', authenticateToken, requireRole('registered', 'seller'), async (req, res, next) => {
+router.put('/:id', authenticateToken, requireRole('admin', 'editor'), async (req, res, next) => {
   try {
     const { id } = req.params;
     const { question, answer, status, assigned_to } = req.body;
@@ -215,9 +215,9 @@ router.put('/:id', authenticateToken, requireRole('registered', 'seller'), async
 
 /**
  * DELETE /api/tickets/:id
- * Delete a ticket
+ * Delete a ticket (admin only)
  */
-router.delete('/:id', authenticateToken, requireRole('seller'), async (req, res, next) => {
+router.delete('/:id', authenticateToken, requireRole('admin'), async (req, res, next) => {
   try {
     const { id } = req.params;
     const db = await getDB();

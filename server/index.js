@@ -3,17 +3,17 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { connectDB } from '../db/config.js';
 import authRoutes from './routes/auth.js';
+import userRoutes from './routes/users.js';
 import wikiRoutes from './routes/wiki.js';
 import ticketRoutes from './routes/tickets.js';
 import chatbotRoutes from './routes/chatbot.js';
+import categoryRoutes from './routes/categories.js';
+import productRoutes from './routes/products.js';
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-
-// Connect to MongoDB
-connectDB().catch(console.error);
 
 // Middleware
 app.use(cors({
@@ -30,9 +30,12 @@ app.get('/health', (req, res) => {
 
 // Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
 app.use('/api/wiki', wikiRoutes);
 app.use('/api/tickets', ticketRoutes);
 app.use('/api/chatbot', chatbotRoutes);
+app.use('/api/categories', categoryRoutes);
+app.use('/api/products', productRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
@@ -48,6 +51,19 @@ app.use((req, res) => {
   res.status(404).json({ error: 'Route not found' });
 });
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+// Connect to MongoDB and start server
+async function startServer() {
+  try {
+    await connectDB();
+    console.log('Database connected successfully');
+    
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error('Failed to start server:', error);
+    process.exit(1);
+  }
+}
+
+startServer();
